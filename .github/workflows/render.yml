@@ -1,0 +1,37 @@
+name: Render Zavi Animation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "requirements.txt"
+      - ".github/workflows/render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install system font and Python packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Render MP4
+        run: python main.py
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zavi-episode-01
+          path: output/zavi_episode_01.mp4
+          if-no-files-found: error
