@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PON & Bulan</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #08132f; }
+    body { font-family: "Trebuchet MS", system-ui, sans-serif; }
+    .film { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #18275b; }
+    .scene {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      opacity: 0; animation: scene 60s infinite;
+    }
+    .scene:nth-child(1) { animation-delay: 0s; }
+    .scene:nth-child(2) { animation-delay: 7.5s; }
+    .scene:nth-child(3) { animation-delay: 15s; }
+    .scene:nth-child(4) { animation-delay: 22.5s; }
+    .scene:nth-child(5) { animation-delay: 30s; }
+    .scene:nth-child(6) { animation-delay: 37.5s; }
+    .scene:nth-child(7) { animation-delay: 45s; }
+    .scene:nth-child(8) { animation-delay: 52.5s; }
+    @keyframes scene {
+      0% { opacity: 0; }
+      2% { opacity: 1; }
+      12.5% { opacity: 1; }
+      14% { opacity: 0; }
+      100% { opacity: 0; }
+    }
+    .title { position: absolute; z-index: 20; left: 70px; top: 55px; color: white; font-weight: 900; font-size: 72px; text-shadow: 0 8px 0 #df5a9d; }
+    .subtitle { position: absolute; z-index: 20; left: 74px; top: 142px; color: #ffd66b; font-size: 28px; letter-spacing: 4px; }
+    .sky { position: absolute; inset: 0; background: linear-gradient(#101d47 0%, #263a79 70%, #d98a70 100%); }
+    .stars { position: absolute; inset: 0; background-image: radial-gradient(circle, #fff 0 2px, transparent 3px), radial-gradient(circle, #ffe8a3 0 3px, transparent 4px); background-size: 127px 105px, 173px 149px; background-position: 20px 25px, 80px 70px; }
+    .moon { position: absolute; width: 190px; height: 190px; border-radius: 50%; background: #fff8c7; box-shadow: 0 0 45px #fff1a2; }
+    .moon.large { right: 150px; top: 70px; }
+    .moon::after { content:""; position:absolute; width:38px;height:38px;border-radius:50%;background:#e7dda8;left:42px;top:48px;box-shadow:72px 20px 0 -8px #e7dda8, 48px 92px 0 -12px #e7dda8; }
+    .hill { position:absolute; width:950px;height:330px; border-radius:50% 50% 0 0; background:#285d58; bottom:-210px; left:-80px; }
+    .hill.two { left:auto;right:-200px;background:#397363; }
+    .house { position:absolute; left:170px;bottom:100px;width:300px;height:220px;background:#a74c54;border-radius:12px 12px 0 0;box-shadow: inset 0 -45px #874048; }
+    .roof { position:absolute;left:125px;bottom:270px;width:390px;height:210px;background:#f2b84b;clip-path:polygon(50% 0,100% 100%,0 100%); }
+    .window { position:absolute;left:265px;bottom:175px;width:90px;height:90px;border:12px solid #f6d99a;border-radius:50%;background:#ffdc72;box-shadow:0 0 30px #ffd66b; }
+    .window::before,.window::after {content:"";position:absolute;background:#8a6042;}
+    .window::before {width:8px;height:90px;left:29px;}
+    .window::after {height:8px;width:90px;top:29px;}
+    .pon { position:absolute; width:140px;height:150px;border-radius:48% 48% 42% 42%;background:#ed9d55;border:8px solid #663d32; z-index:10; }
+    .pon .ear { position:absolute;width:52px;height:52px;border-radius:50%;background:#ed9d55;border:8px solid #663d32;top:-24px; }
+    .pon .ear.left { left:-20px; } .pon .ear.right { right:-20px; }
+    .pon .eye { position:absolute;width:18px;height:24px;border-radius:50%;background:#34262a;top:48px; }
+    .pon .eye.left { left:36px; } .pon .eye.right { right:36px; }
+    .pon .nose { position:absolute;width:24px;height:18px;border-radius:50%;background:#34262a;left:50px;top:82px; }
+    .pon .mouth { position:absolute;width:40px;height:20px;border-bottom:5px solid #34262a;border-radius:50%;left:42px;top:108px; }
+    .pon .hand { position:absolute;width:38px;height:58px;border-radius:30px;background:#ed9d55;border:7px solid #663d32;top:115px; }
+    .pon .hand.left {left:-23px;transform:rotate(20deg)} .pon .hand.right {right:-23px;transform:rotate(-20deg)}
+    .pon.outside { left:155px; bottom:145px; animation: ponWalk 7.5s ease-in-out infinite; }
+    @keyframes ponWalk { 0%{transform:translateX(-180px) rotate(-4deg)} 50%{transform:translateX(500px) rotate(4deg)} 100%{transform:translateX(950px) rotate(-4deg)} }
+    .character1 { left:570px; bottom:180px; }
+    .character2 { left:720px; bottom:180px; transform:scale(.9); }
+    .bubble { position:absolute; z-index:30; border-radius:34px; background:white; color:#263a79; font-size:30px; font-weight:900; padding:22px 28px; box-shadow:0 8px 0 rgba(24,39,91,.25); }
+    .bubble::after {content:"";position:absolute;width:24px;height:24px;background:white;bottom:-10px;left:45px;transform:rotate(45deg);}
+    .bubble.top { right:120px; top:250px; } .bubble.left { left:70px; bottom:300px; }
+    .ground { position:absolute; inset:0; background:linear-gradient(#7cc6b2 0 78%, #4aa58f 78%); }
+    .path { position:absolute;left:0;right:0;bottom:-40px;height:270px;background:#e8bc79;clip-path:polygon(45% 0,63% 0,100% 100%,0 100%); }
+    .tree { position:absolute;width:35px;height:210px;background:#76523b;bottom:175px; }
+    .tree::before { content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:#397c5d;left:-112px;top:-170px; }
+    .tree.a {left:120px}.tree.b{right:160px;transform:scale(.8)}
+    .swing { position:absolute;left:430px;bottom:210px;width:300px;height:260px;border:14px solid #c59855;border-bottom:0;border-radius:140px 140px 0 0; }
+    .swing::before { content:"";position:absolute;width:150px;height:12px;background:#c59855;bottom:0;left:-30px;transform:rotate(90deg);transform-origin:left; }
+    .crystal { position:absolute;width:110px;height:150px;background:linear-gradient(135deg,#9fe5ff,#b79cff);clip-path:polygon(50% 0,100% 28%,78% 100%,22% 100%,0 28%);filter:drop-shadow(0 0 18px #8fdcff);animation: float 1.3s ease-in-out infinite alternate; }
+    @keyframes float {to{transform:translateY(-18px) rotate(3deg)}}
+    .crystal.c1{left:430px;bottom:260px}.crystal.c2{right:430px;bottom:260px;transform:scale(.75)}
+    .dance { animation: dance .8s ease-in-out infinite alternate; }
+    @keyframes dance {to{transform:translateY(-35px) rotate(8deg)}}
+    .cheese { position:absolute;width:290px;height:230px;right:170px;bottom:120px;background:#ffd45d;clip-path:polygon(0 100%,100% 100%,100% 20%,70% 0);border:0; }
+    .cheese::before { content:"";position:absolute;width:70px;height:70px;border-radius:50%;background:#d4a932;left:70px;top:90px;box-shadow:120px -20px 0 -10px #d4a932,155px 100px 0 -18px #d4a932; }
+    .puddle { position:absolute;width:700px;height:110px;border-radius:50%;background:#75cfe4;left:290px;bottom:80px;box-shadow:0 0 30px #bff4ff; }
+    .splash { position:absolute;width:20px;height:90px;border-radius:50%;background:#bdf3ff;left:620px;bottom:150px;box-shadow:-80px 40px 0 -3px #bdf3ff,80px 20px 0 -4px #bdf3ff,0 80px 0 -5px #bdf3ff;animation:splash .8s ease-in-out infinite alternate;}
+    @keyframes splash {to{transform:scaleY(.55) translateY(25px)}}
+    .closeup .sky { background:linear-gradient(#0c1943,#263f80); }
+    .closeup .moon { width:360px;height:360px;right:110px;top:180px;}
+    .closeup .pon { left:250px;bottom:130px;transform:scale(1.45);animation:nod 1s ease-in-out infinite alternate;}
+    @keyframes nod {to{transform:scale(1.45) rotate(-5deg)}}
+    .credits { position:absolute;inset:0;background:linear-gradient(135deg,#263a79,#b84f78);display:grid;place-items:center;text-align:center;color:white;}
+    .credits h1 {font-size:100px;margin:0;text-shadow:0 10px 0 #ef9d55}.credits p{font-size:38px;margin:18px 0 0;color:#ffe7a3}.credits .tiny{font-size:24px;margin-top:50px}
+  </style>
+</head>
+<body>
+  <div class="film">
+    <section class="scene">
+      <div class="sky"></div><div class="stars"></div>
+      <div class="moon large"></div><div class="hill"></div><div class="hill two"></div>
+      <div class="house"></div><div class="roof"></div><div class="window"></div>
+      <div class="pon outside"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="title">PON &amp; BULAN</div><div class="subtitle">SEBUAH PETUALANGAN HANGAT</div>
+    </section>
+    <section class="scene">
+      <div class="sky"></div><div class="stars"></div>
+      <div class="moon large"></div><div class="house"></div><div class="roof"></div><div class="window"></div>
+      <div class="pon character1"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="bubble left">Bulan... kok kamu begitu jauh sih?</div>
+    </section>
+    <section class="scene">
+      <div class="ground"></div><div class="path"></div><div class="tree a"></div><div class="tree b"></div>
+      <div class="moon" style="right:110px;top:55px"></div>
+      <div class="pon character1"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="bubble top">Hei! Tunggu aku ya, Bulan!</div>
+    </section>
+    <section class="scene">
+      <div class="ground"></div><div class="path"></div>
+      <div class="moon" style="right:110px;top:55px"></div>
+      <div class="pon character1 dance"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="pon character2 dance" style="animation-delay:.2s"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="bubble left">Ada dua PON?!</div>
+    </section>
+    <section class="scene">
+      <div class="ground"></div><div class="path"></div>
+      <div class="crystal c1"></div><div class="crystal c2"></div>
+      <div class="pon character1"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="cheese"></div>
+      <div class="bubble top">Keju raksasa! Aku tahu jalan pulang!</div>
+    </section>
+    <section class="scene">
+      <div class="ground"></div><div class="moon" style="right:100px;top:50px"></div>
+      <div class="pon character1" style="animation:dance .5s infinite alternate"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="bubble left">Lari, PON! Bulan mengejar kita!</div>
+    </section>
+    <section class="scene closeup">
+      <div class="sky"></div><div class="stars"></div><div class="moon"></div>
+      <div class="puddle"></div><div class="splash"></div>
+      <div class="pon"><i class="ear left"></i><i class="ear right"></i><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i><i class="hand left"></i><i class="hand right"></i></div>
+      <div class="bubble" style="right:70px;bottom:70px">Eh... ternyata Bulan sedang berdiri di kolam!</div>
+    </section>
+    <section class="scene">
+      <div class="credits">
+        <div><h1>PON &amp; BULAN</h1><p>Walau jauh, persahabatan selalu dekat.</p><p class="tiny">SELESAI • THE END</p></div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
