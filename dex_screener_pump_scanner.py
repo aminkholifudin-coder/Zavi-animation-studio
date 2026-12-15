@@ -5,10 +5,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 
 DEX_API = "https://api.dexscreener.com"
-SOLANA_RPC = "https://api.mainnet-beta.solana.com"
+# PublicNode is a documented, no-account public Solana RPC. Keep the
+# Solana Labs endpoint as a fallback because all public endpoints are rate-limited.
+SOLANA_RPCS = (
+    "https://solana-rpc.publicnode.com",
+    "https://api.mainnet-beta.solana.com",
+)
 
 
 def rpc_call(method, params):
@@ -18,21 +24,39 @@ def rpc_call(method, params):
         "method": method,
         "params": params,
     }).encode("utf-8")
-    request = Request(
-        SOLANA_RPC,
-        data=body,
-        headers={
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "User-Agent": "SKYDIVE-Solana-Scanner/1.2",
-        },
-        method="POST",
-    )
-    with urlopen(request, timeout=15) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    if payload.get("error"):
-        raise ValueError(f"Solana RPC {method}: {payload['error']}")
-    return payload.get("result", {}).get("value")
+    errors = []
+    for endpoint in SOLANA_RPCS:
+        for attempt in range(2):
+            request = Request(
+                endpoint,
+                data=body,
+                headers={
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                    "User-Agent": "SKYDIVE-Solana-Scanner/1.3",
+                },
+                method="POST",
+            )
+            try:
+                with urlopen(request, timeout=20) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                if payload.get("error"):
+                    raise ValueError(f"Solana RPC {method}: {payload['error']}")
+                return payload.get("result", {}).get("value")
+            except HTTPError as error:
+                errors.append(f"{endpoint} HTTP {error.code}")
+                if attempt == 0 and (error.code == 429 or 500 <= error.code < 600):
+                    try:
+                        delay = min(float(error.headers.get("Retry-After", "2")), 8)
+                    except (TypeError, ValueError):
+                        delay = 2
+                    time.sleep(max(delay, 1))
+                    continue
+                break
+            except (URLError, TimeoutError, ValueError) as error:
+                errors.append(f"{endpoint} {type(error).__name__}")
+                break
+    raise RuntimeError("All Solana RPC endpoints failed: " + "; ".join(errors))
 
 
 def security_check(mint_address):
@@ -51,11 +75,13 @@ def security_check(mint_address):
             [mint_address, {"encoding": "jsonParsed", "commitment": "confirmed"}],
         )
         if not account:
+            result["security_status"] = "REVIEW_REQUIRED"
             result["security_flags"].append("MINT_ACCOUNT_NOT_FOUND")
             return result
 
         parsed = (((account.get("data") or {}).get("parsed") or {}).get("info") or {})
         if not parsed:
+            result["security_status"] = "CHECK_UNAVAILABLE"
             result["security_flags"].append("MINT_DATA_NOT_PARSED")
             return result
 
@@ -85,7 +111,12 @@ def security_check(mint_address):
         result["security_status"] = "REVIEW_REQUIRED" if result["security_flags"] else "NO_FLAGS_IN_CHECKED_FIELDS"
         return result
     except Exception as error:
-        result["security_flags"].append(f"RPC_CHECK_ERROR:{type(error).__name__}")
+        result["security_status"] = "CHECK_UNAVAILABLE"
+        result["mint_authority_active"] = None
+        result["freeze_authority_active"] = None
+        result["top10_account_pct"] = None
+        result["top1_account_pct"] = None
+        result["security_flags"].append(f"RPC_CHECK_ERROR:{str(error)[:220]}")
         return result
 
 
@@ -322,8 +353,8 @@ def render_report(report):
                 f"   Review: {item['review_label']} | VOL/LIQ {item['volume_liquidity_ratio']:.2f}x",
                 f"   Market risk flags: {', '.join(item['risk_flags'])}",
                 f"   Security: {item['security_status']}",
-                f"   Mint authority active: {item['mint_authority_active']}",
-                f"   Freeze authority active: {item['freeze_authority_active']}",
+                f"   Mint authority active: {item['mint_authority_active'] if item['mint_authority_active'] is not None else 'UNKNOWN (not verified)'}",
+                f"   Freeze authority active: {item['freeze_authority_active'] if item['freeze_authority_active'] is not None else 'UNKNOWN (not verified)'}",
                 f"   Top 10 token accounts: {item['top10_account_pct']}% | Top 1: {item['top1_account_pct']}%",
                 f"   Security flags: {', '.join(item['security_flags']) or 'none in checked fields'}",
                 f"   Pair: {item['url'] or 'not available'}",
