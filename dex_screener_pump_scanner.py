@@ -24,27 +24,50 @@ def pump_profiles():
     profiles = get_json("/token-profiles/latest/v1")
     if not isinstance(profiles, list):
         raise ValueError("Unexpected token-profiles response: expected a JSON list")
-    return [
+
+    solana_profiles = [
         item for item in profiles
-        if isinstance(item, dict)
-        and item.get("chainId") == "solana"
-        and (
-            "pump.fun" in str(item.get("url", "")).lower()
-            or "pumpfun" in str(item.get("description", "")).lower()
-        )
+        if isinstance(item, dict) and item.get("chainId") == "solana"
     ]
+
+    # DEX Screener profile descriptions are optional and usually do not name
+    # the launchpad. Use the common Pump.fun mint suffix plus explicit links
+    # as a discovery heuristic; it is not proof of token provenance.
+    matched = []
+    for item in solana_profiles:
+        address = str(item.get("tokenAddress", "")).lower()
+        urls = [str(item.get("url", "")).lower()]
+        urls.extend(
+            str(link.get("url", "")).lower()
+            for link in (item.get("links") or [])
+            if isinstance(link, dict)
+        )
+        description = str(item.get("description", "")).lower()
+        if (
+            address.endswith("pump")
+            or any("pump.fun" in url or "pumpfun" in url for url in urls)
+            or "pump.fun" in description
+            or "pumpfun" in description
+        ):
+            matched.append(item)
+
+    return solana_profiles, matched
 
 
 def pair_details(token_addresses):
     if not token_addresses:
         return []
     address_query = ",".join(token_addresses[:30])
-    payload = get_json(f"/tokens/{quote(address_query, safe=',')}")
-    pairs = payload.get("pairs", []) if isinstance(payload, dict) else []
-    if pairs is None:
+    # Official DEX Screener route: /tokens/v1/{chainId}/{comma-separated addresses}
+    payload = get_json(f"/tokens/v1/solana/{quote(address_query, safe=',')}")
+    if payload is None:
         return []
+    if isinstance(payload, dict):
+        pairs = payload.get("pairs", [])
+    else:
+        pairs = payload
     if not isinstance(pairs, list):
-        raise ValueError("Unexpected token lookup response: pairs is not a list")
+        raise ValueError("Unexpected token lookup response: expected a JSON list of pairs")
     return pairs
 
 
@@ -116,6 +139,7 @@ def make_report(args):
             "max_market_cap_usd": args.max_mcap,
             "limit": args.limit,
         },
+        "solana_profiles_available": 0,
         "profiles_matched": 0,
         "token_addresses_queried": 0,
         "pairs_received": 0,
@@ -124,7 +148,7 @@ def make_report(args):
         "message": "",
     }
     try:
-        profiles = pump_profiles()
+        solana_profiles, profiles = pump_profiles()
         addresses = list(dict.fromkeys(
             item["tokenAddress"] for item in profiles
             if item.get("tokenAddress")
@@ -135,6 +159,7 @@ def make_report(args):
         )
         report.update({
             "status": "OK" if candidates else "NO_CANDIDATES",
+            "solana_profiles_available": len(solana_profiles),
             "profiles_matched": len(profiles),
             "token_addresses_queried": len(addresses[:30]),
             "pairs_received": len(pairs),
@@ -163,7 +188,8 @@ def render_report(report):
         f"Message: {report['message']}",
         "",
         "SCAN COUNTS",
-        f"Pump.fun profiles matched: {report['profiles_matched']}",
+        f"Solana profiles available: {report['solana_profiles_available']}",
+        f"Pump.fun-like profiles matched (heuristic): {report['profiles_matched']}",
         f"Token addresses queried: {report['token_addresses_queried']}",
         f"Pairs received: {report['pairs_received']}",
         f"Candidates: {report['candidate_count']}",
