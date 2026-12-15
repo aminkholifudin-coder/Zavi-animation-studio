@@ -8,6 +8,85 @@ from urllib.request import Request, urlopen
 
 
 DEX_API = "https://api.dexscreener.com"
+SOLANA_RPC = "https://api.mainnet-beta.solana.com"
+
+
+def rpc_call(method, params):
+    body = json.dumps({
+        "jsonrpc": "2.0",
+        "id": "skydive-read-only",
+        "method": method,
+        "params": params,
+    }).encode("utf-8")
+    request = Request(
+        SOLANA_RPC,
+        data=body,
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "SKYDIVE-Solana-Scanner/1.2",
+        },
+        method="POST",
+    )
+    with urlopen(request, timeout=15) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if payload.get("error"):
+        raise ValueError(f"Solana RPC {method}: {payload['error']}")
+    return payload.get("result", {}).get("value")
+
+
+def security_check(mint_address):
+    """Read-only mint authority and top-holder concentration checks."""
+    result = {
+        "security_status": "CHECK_UNAVAILABLE",
+        "mint_authority_active": None,
+        "freeze_authority_active": None,
+        "top10_holder_pct": None,
+        "top1_holder_pct": None,
+        "security_flags": [],
+    }
+    try:
+        account = rpc_call(
+            "getAccountInfo",
+            [mint_address, {"encoding": "jsonParsed", "commitment": "confirmed"}],
+        )
+        if not account:
+            result["security_flags"].append("MINT_ACCOUNT_NOT_FOUND")
+            return result
+
+        parsed = (((account.get("data") or {}).get("parsed") or {}).get("info") or {})
+        if not parsed:
+            result["security_flags"].append("MINT_DATA_NOT_PARSED")
+            return result
+
+        mint_authority = parsed.get("mintAuthority")
+        freeze_authority = parsed.get("freezeAuthority")
+        result["mint_authority_active"] = bool(mint_authority)
+        result["freeze_authority_active"] = bool(freeze_authority)
+
+        supply_info = rpc_call("getTokenSupply", [mint_address, {"commitment": "confirmed"}])
+        largest = rpc_call("getTokenLargestAccounts", [mint_address, {"commitment": "confirmed"}])
+        supply_raw = int((supply_info or {}).get("amount") or 0)
+        largest_rows = (largest or {}).get("value") or []
+        if supply_raw > 0 and largest_rows:
+            amounts = [int(row.get("amount") or 0) for row in largest_rows]
+            result["top10_holder_pct"] = round(sum(amounts[:10]) / supply_raw * 100, 2)
+            result["top1_holder_pct"] = round(max(amounts) / supply_raw * 100, 2)
+
+        if mint_authority:
+            result["security_flags"].append("MINT_AUTHORITY_ACTIVE")
+        if freeze_authority:
+            result["security_flags"].append("FREEZE_AUTHORITY_ACTIVE")
+        if result["top10_holder_pct"] is None:
+            result["security_flags"].append("HOLDER_CONCENTRATION_UNAVAILABLE")
+        elif result["top10_holder_pct"] >= 50:
+            result["security_flags"].append("TOP10_HOLDERS_OVER_50_PERCENT")
+
+        result["security_status"] = "REVIEW_REQUIRED" if result["security_flags"] else "NO_FLAGS_IN_CHECKED_FIELDS"
+        return result
+    except Exception as error:
+        result["security_flags"].append(f"RPC_CHECK_ERROR:{type(error).__name__}")
+        return result
 
 
 def get_json(path):
@@ -131,6 +210,16 @@ def analyze(pairs, min_liquidity, min_volume, min_mcap, max_mcap):
         else:
             review_label = "WATCH"
 
+        mint_address = base.get("address")
+        security = security_check(mint_address) if mint_address else {
+            "security_status": "CHECK_UNAVAILABLE",
+            "mint_authority_active": None,
+            "freeze_authority_active": None,
+            "top10_holder_pct": None,
+            "top1_holder_pct": None,
+            "security_flags": ["TOKEN_MINT_ADDRESS_MISSING"],
+        }
+
         candidates.append({
             "name": base.get("name") or "Unknown",
             "symbol": base.get("symbol") or "?",
@@ -143,6 +232,7 @@ def analyze(pairs, min_liquidity, min_volume, min_mcap, max_mcap):
             "score": score,
             "review_label": review_label,
             "risk_flags": risk_flags,
+            **security,
             "url": pair.get("url"),
         })
 
@@ -230,7 +320,12 @@ def render_report(report):
                 f"{index}. {item['name']} ({item['symbol']}) | score {item['score']}",
                 f"   MC ${item['market_cap']:,.0f} | LIQ ${item['liquidity']:,.0f} | VOL24 ${item['volume_24h']:,.0f} | 6H {item['change_6h']:+.1f}%",
                 f"   Review: {item['review_label']} | VOL/LIQ {item['volume_liquidity_ratio']:.2f}x",
-                f"   Risk flags: {', '.join(item['risk_flags'])}",
+                f"   Market risk flags: {', '.join(item['risk_flags'])}",
+                f"   Security: {item['security_status']}",
+                f"   Mint authority active: {item['mint_authority_active']}",
+                f"   Freeze authority active: {item['freeze_authority_active']}",
+                f"   Top 10 holders: {item['top10_holder_pct']}% | Top 1: {item['top1_holder_pct']}%",
+                f"   Security flags: {', '.join(item['security_flags']) or 'none in checked fields'}",
                 f"   Pair: {item['url'] or 'not available'}",
                 f"   Token: {item['address'] or 'not available'}",
             ])
