@@ -2,6 +2,11 @@ name: SKYDIVE Solana Scanner
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "dex_screener_pump_scanner.py"
+      - ".github/workflows/skydive-scanner.yml"
   schedule:
     - cron: "0 0 * * *"
 
