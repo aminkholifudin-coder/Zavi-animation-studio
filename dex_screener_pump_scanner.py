@@ -41,8 +41,8 @@ def security_check(mint_address):
         "security_status": "CHECK_UNAVAILABLE",
         "mint_authority_active": None,
         "freeze_authority_active": None,
-        "top10_holder_pct": None,
-        "top1_holder_pct": None,
+        "top10_account_pct": None,
+        "top1_account_pct": None,
         "security_flags": [],
     }
     try:
@@ -70,16 +70,16 @@ def security_check(mint_address):
         largest_rows = (largest or {}).get("value") or []
         if supply_raw > 0 and largest_rows:
             amounts = [int(row.get("amount") or 0) for row in largest_rows]
-            result["top10_holder_pct"] = round(sum(amounts[:10]) / supply_raw * 100, 2)
-            result["top1_holder_pct"] = round(max(amounts) / supply_raw * 100, 2)
+            result["top10_account_pct"] = round(sum(amounts[:10]) / supply_raw * 100, 2)
+            result["top1_account_pct"] = round(max(amounts) / supply_raw * 100, 2)
 
         if mint_authority:
             result["security_flags"].append("MINT_AUTHORITY_ACTIVE")
         if freeze_authority:
             result["security_flags"].append("FREEZE_AUTHORITY_ACTIVE")
-        if result["top10_holder_pct"] is None:
+        if result["top10_account_pct"] is None:
             result["security_flags"].append("HOLDER_CONCENTRATION_UNAVAILABLE")
-        elif result["top10_holder_pct"] >= 50:
+        elif result["top10_account_pct"] >= 50:
             result["security_flags"].append("TOP10_HOLDERS_OVER_50_PERCENT")
 
         result["security_status"] = "REVIEW_REQUIRED" if result["security_flags"] else "NO_FLAGS_IN_CHECKED_FIELDS"
@@ -215,8 +215,8 @@ def analyze(pairs, min_liquidity, min_volume, min_mcap, max_mcap):
             "security_status": "CHECK_UNAVAILABLE",
             "mint_authority_active": None,
             "freeze_authority_active": None,
-            "top10_holder_pct": None,
-            "top1_holder_pct": None,
+            "top10_account_pct": None,
+            "top1_account_pct": None,
             "security_flags": ["TOKEN_MINT_ADDRESS_MISSING"],
         }
 
@@ -324,7 +324,7 @@ def render_report(report):
                 f"   Security: {item['security_status']}",
                 f"   Mint authority active: {item['mint_authority_active']}",
                 f"   Freeze authority active: {item['freeze_authority_active']}",
-                f"   Top 10 holders: {item['top10_holder_pct']}% | Top 1: {item['top1_holder_pct']}%",
+                f"   Top 10 token accounts: {item['top10_account_pct']}% | Top 1: {item['top1_account_pct']}%",
                 f"   Security flags: {', '.join(item['security_flags']) or 'none in checked fields'}",
                 f"   Pair: {item['url'] or 'not available'}",
                 f"   Token: {item['address'] or 'not available'}",
