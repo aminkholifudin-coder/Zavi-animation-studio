@@ -111,6 +111,26 @@ def analyze(pairs, min_liquidity, min_volume, min_mcap, max_mcap):
             risk_score += 1
 
         score = round(growth_score + volume_score + liquidity_score - risk_score, 2)
+        turnover_ratio = round(volume_24h / max(liquidity, 1), 2)
+        risk_flags = []
+        if liquidity < 10_000:
+            risk_flags.append("LOW_LIQUIDITY")
+        if turnover_ratio >= 10:
+            risk_flags.append("VERY_HIGH_VOLUME_LIQUIDITY_RATIO")
+        if change >= 100:
+            risk_flags.append("EXTREME_6H_PRICE_RISE")
+        if change <= -10:
+            risk_flags.append("NEGATIVE_6H_MOMENTUM")
+        if not risk_flags:
+            risk_flags.append("NO_BASIC_MARKET_FLAG")
+
+        if change <= -10:
+            review_label = "AVOID_REVIEW"
+        elif risk_flags[0] != "NO_BASIC_MARKET_FLAG":
+            review_label = "HIGH_RISK_REVIEW"
+        else:
+            review_label = "WATCH"
+
         candidates.append({
             "name": base.get("name") or "Unknown",
             "symbol": base.get("symbol") or "?",
@@ -118,8 +138,11 @@ def analyze(pairs, min_liquidity, min_volume, min_mcap, max_mcap):
             "market_cap": market_cap,
             "liquidity": liquidity,
             "volume_24h": volume_24h,
+            "volume_liquidity_ratio": turnover_ratio,
             "change_6h": change,
             "score": score,
+            "review_label": review_label,
+            "risk_flags": risk_flags,
             "url": pair.get("url"),
         })
 
@@ -206,6 +229,8 @@ def render_report(report):
             lines.extend([
                 f"{index}. {item['name']} ({item['symbol']}) | score {item['score']}",
                 f"   MC ${item['market_cap']:,.0f} | LIQ ${item['liquidity']:,.0f} | VOL24 ${item['volume_24h']:,.0f} | 6H {item['change_6h']:+.1f}%",
+                f"   Review: {item['review_label']} | VOL/LIQ {item['volume_liquidity_ratio']:.2f}x",
+                f"   Risk flags: {', '.join(item['risk_flags'])}",
                 f"   Pair: {item['url'] or 'not available'}",
                 f"   Token: {item['address'] or 'not available'}",
             ])
