@@ -24,3 +24,8 @@ python dex_screener_pump_scanner.py \
 This scanner only reads public DEX Screener data. It does not execute trades or predict which
 tokens will rise. Verify contract ownership, holder concentration, liquidity, taxes, and
 sellability before any investment.
+
+## Solana market team
+
+The six read-only/paper-only roles are implemented as independent Python processes. See
+[`market_team/README.md`](market_team/README.md) for role descriptions and run instructions.
